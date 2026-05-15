@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Navigation } from "@/components/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import Link from "next/link"
-import { Loader2, Music2, RefreshCw, Disc3 } from "lucide-react"
+import { CheckCircle2, Loader2, Music2, RefreshCw, Disc3 } from "lucide-react"
 import { toast } from "sonner"
 
 export default function AnalyzePage() {
@@ -14,20 +14,46 @@ export default function AnalyzePage() {
   const { user, isLoading: authLoading } = useAuth()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [spotifyConnected, setSpotifyConnected] = useState(false)
+  const [spotifyConnecting, setSpotifyConnecting] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const spotifyStatus = params.get("spotify")
     const spotifyError = params.get("spotify_error")
+    const storedConnection = window.localStorage.getItem("moodify_spotify_connected")
+    const pendingConnection = window.sessionStorage.getItem("moodify_spotify_pending")
+    const pendingAt = window.sessionStorage.getItem("moodify_spotify_pending_at")
 
-    if (spotifyStatus === "connected") {
-      toast.success("Spotify connected. You can now analyze your real listening data.")
-      router.replace("/analyze")
+    if (storedConnection === "true") {
+      setSpotifyConnected(true)
+    }
+
+    if (spotifyStatus === "connected" || pendingConnection === "true") {
+      setSpotifyConnecting(true)
+      if (spotifyStatus === "connected") {
+        toast.success("Spotify connected. You can now analyze your real listening data.")
+      }
+      const pendingStartedAt = pendingAt ? Number(pendingAt) : Date.now()
+      const elapsed = pendingStartedAt > 0 ? Date.now() - pendingStartedAt : 1000
+      const delay = Math.max(1000 - elapsed, 0)
+      const timer = window.setTimeout(() => {
+        window.localStorage.setItem("moodify_spotify_connected", "true")
+        window.sessionStorage.removeItem("moodify_spotify_pending")
+        window.sessionStorage.removeItem("moodify_spotify_pending_at")
+        setSpotifyConnecting(false)
+        setSpotifyConnected(true)
+      }, delay)
+      window.history.replaceState({}, "", "/analyze")
+      return () => clearTimeout(timer)
     }
 
     if (spotifyError) {
+      window.sessionStorage.removeItem("moodify_spotify_pending")
+      window.sessionStorage.removeItem("moodify_spotify_pending_at")
+      setSpotifyConnecting(false)
       toast.error(`Spotify connect failed: ${spotifyError}`)
-      router.replace("/analyze")
+      window.history.replaceState({}, "", "/analyze")
     }
   }, [router])
 
@@ -119,7 +145,6 @@ export default function AnalyzePage() {
             <div className="rounded-lg border border-border bg-card p-6 space-y-3">
               <h3 className="font-semibold text-lg">What you get</h3>
               <ul className="text-muted-foreground space-y-2 text-sm">
-                <li>✓ Shareable result card</li>
                 <li>✓ High-quality PDF export</li>
                 <li>✓ Personal insights</li>
                 <li>✓ One-tap sharing</li>
@@ -129,20 +154,57 @@ export default function AnalyzePage() {
 
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-6 mb-12 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-primary font-medium">
-                <Disc3 className="w-4 h-4" />
-                Connect Spotify
+              <div className="flex items-center gap-2 font-medium">
+                <Disc3 className={`w-4 h-4 ${spotifyConnected ? "text-green-600 dark:text-green-400" : "text-primary"}`} />
+                <span className={spotifyConnected ? "text-green-600 dark:text-green-400" : "text-primary"}>
+                  {spotifyConnected ? "Connected" : "Connect Spotify"}
+                </span>
+                {spotifyConnected && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-green-500/10 px-2.5 py-1 text-xs font-semibold text-green-600 dark:text-green-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Ready
+                  </span>
+                )}
+                {spotifyConnecting && !spotifyConnected && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Connecting...
+                  </span>
+                )}
               </div>
               <p className="text-sm text-muted-foreground max-w-2xl">
                 Connect your Spotify account to use your real top tracks for analysis. If you skip this step, Moodify will keep using demo data.
               </p>
             </div>
-            <Button asChild variant="outline" className="md:self-center bg-transparent">
-              <Link href="/api/spotify/connect">
+            {spotifyConnected ? (
+              <Button variant="outline" className="md:self-center bg-transparent border-green-500/30 text-green-600 hover:text-green-700 hover:bg-green-500/10" disabled>
+                <CheckCircle2 className="w-4 h-4 mr-2" />
+                Connected
+              </Button>
+            ) : spotifyConnecting ? (
+              <Button variant="outline" className="md:self-center bg-transparent border-amber-500/30 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10" disabled>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Connecting...
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                className="md:self-center bg-transparent"
+                onClick={() => {
+                  try {
+                    window.sessionStorage.setItem("moodify_spotify_pending", "true")
+                    window.sessionStorage.setItem("moodify_spotify_pending_at", Date.now().toString())
+                    setSpotifyConnecting(true)
+                  } catch (e) {
+                    // ignore
+                  }
+                  window.location.href = "/api/spotify/connect"
+                }}
+              >
                 <RefreshCw className="w-4 h-4 mr-2" />
                 Connect Spotify
-              </Link>
-            </Button>
+              </Button>
+            )}
           </div>
 
           {/* Action Section */}
@@ -155,7 +217,7 @@ export default function AnalyzePage() {
 
             <Button
               onClick={handleAnalyze}
-              disabled={isAnalyzing}
+              disabled={isAnalyzing || !spotifyConnected}
               size="lg"
               className="w-full py-6 text-lg"
             >

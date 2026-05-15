@@ -18,6 +18,15 @@ export async function POST() {
     const userId = user.id
     const adminClient = createAdminClient()
 
+    const { error: disconnectError } = await adminClient
+      .from("spotify_connections")
+      .delete()
+      .eq("user_id", userId)
+
+    if (disconnectError) {
+      console.error("[Delete Account] Failed to disconnect Spotify:", disconnectError)
+    }
+
     try {
       const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId)
 

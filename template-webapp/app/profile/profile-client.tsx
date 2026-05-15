@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { CreditCard, LogOut, Trash2, Sparkles } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useSubscription } from "@/contexts/subscription-context"
 import { toast } from "sonner"
 
@@ -34,12 +34,21 @@ export function ProfileClient({ user }: ProfileClientProps) {
   const [isDowngrading, setIsDowngrading] = useState(false)
   const [showDowngradeDialog, setShowDowngradeDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const canShowProControls = mounted && isPro
 
   const handleLogout = async () => {
     if (isLoggingOut) return
     setIsLoggingOut(true)
 
     try {
+      window.localStorage.removeItem("moodify_spotify_connected")
+      window.sessionStorage.removeItem("moodify_spotify_pending")
       await fetch("/api/auth/signout", { method: "POST" })
     } catch (error) {
       console.error("Logout error:", error)
@@ -52,6 +61,8 @@ export function ProfileClient({ user }: ProfileClientProps) {
     setIsDeleting(true)
 
     try {
+      window.localStorage.removeItem("moodify_spotify_connected")
+      window.sessionStorage.removeItem("moodify_spotify_pending")
       const response = await fetch("/api/account/delete", {
         method: "POST",
       })
@@ -105,7 +116,7 @@ export function ProfileClient({ user }: ProfileClientProps) {
               <h2 className="text-2xl font-semibold">Subscription</h2>
             </div>
 
-            {isPro ? (
+            {canShowProControls ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between py-4 border-b border-border/50">
                   <div>
@@ -194,9 +205,11 @@ export function ProfileClient({ user }: ProfileClientProps) {
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete Account?</AlertDialogTitle>
-                    <AlertDialogDescription className="space-y-2">
-                      <p>This action is permanent and cannot be undone.</p>
-                      <ul className="list-disc list-inside space-y-1 text-sm">
+                    <AlertDialogDescription>
+                      This action is permanent and cannot be undone.
+                    </AlertDialogDescription>
+                    <div className="space-y-2 text-sm text-muted-foreground">
+                      <ul className="list-disc list-inside space-y-1">
                         <li>Your profile will be permanently deleted</li>
                         <li>Your subscription data will be removed</li>
                         <li>You won&apos;t be able to recover your account</li>
@@ -204,7 +217,7 @@ export function ProfileClient({ user }: ProfileClientProps) {
                       <p className="font-semibold text-destructive pt-2">
                         This action cannot be undone.
                       </p>
-                    </AlertDialogDescription>
+                    </div>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel disabled={isDeleting}>Keep Account</AlertDialogCancel>
