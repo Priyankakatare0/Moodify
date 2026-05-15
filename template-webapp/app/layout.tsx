@@ -10,7 +10,7 @@ import "./globals.css"
 const geist = Geist({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "8x Hiring Template",
+  title: "Moodify",
   description: "A SaaS starter template for frontend engineering assessments.",
   icons: {
     icon: [
